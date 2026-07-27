@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+.env.local
+*.local
+
+# 원본 PNG는 장당 7~10MB다. public/art/ 의 WebP만 배포에 들어간다.
+# 원본을 지우지는 않되, 커밋에서 제외하려면 아래 주석을 푼다.
+# 사진/
+
+.DS_Store
+Thumbs.db
