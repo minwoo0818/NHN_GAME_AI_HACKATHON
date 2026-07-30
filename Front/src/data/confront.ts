@@ -47,11 +47,10 @@ export const CONFRONT: Table = {
     },
   },
 
-  /** #2 「서재에 들어간 적 없다」가 무너진다 */
+  /** #2 「서재에 들어간 적 없다」가 무너진다. rev.3 표는 −20 고정이다. */
   E6: {
     yoon: {
       delta: -20,
-      culpritDelta: -40,
       line: "…잔이 두 개였습니까.",
       admits: "서재에 들어간 것을 시인했다",
       opens: "E6",
@@ -69,11 +68,10 @@ export const CONFRONT: Table = {
     },
   },
 
-  /** #10 민재우가 밖에 나간 진짜 이유 */
+  /** #10 민재우가 밖에 나간 진짜 이유. rev.3 표는 −25 고정이다. */
   E3: {
     minu: {
       delta: -25,
-      culpritDelta: -35,
       line: "…빚이 좀 있어요. 능선까지 올라가야 전화가 터져서.",
       reveal: true,
       admits: "도박 빚과 통화 목적을 시인했다",

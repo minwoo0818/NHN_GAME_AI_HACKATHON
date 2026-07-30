@@ -44,6 +44,34 @@ function valid(x: unknown): x is AskOutput {
   return true;
 }
 
+/** 한 번의 왕복. 던지면 호출자가 재시도하거나 폴백한다. */
+async function attempt(body: AskRequest): Promise<AskOutput> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetch(ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: ctrl.signal,
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+    const data: unknown = await res.json();
+    if (!valid(data)) throw new Error("스키마 불일치");
+
+    // 모델이 자백해버렸으면 응답을 버린다.
+    // 자백은 평정심 0에서 코드가 재생하는 사전 작성 대사여야 한다.
+    if (CONFESSION_GUARD.test(data.line)) {
+      throw new Error("자백 가드 적중");
+    }
+
+    return { line: data.line, emotion: data.emotion, leak: data.leak ?? null };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function ask(
   s: GameState,
   id: SuspectId,
@@ -58,44 +86,33 @@ export async function ask(
     suspectId: id,
     question: question.slice(0, 120),
     state: {
+      turn: s.suspects[id].turns,
       composure: s.suspects[id].composure,
+      recentDialogue: buildRecent(s, id),
+      revealedEvidence: s.found,
       isCulprit: id === s.culprit,
       act: s.act,
-      revealedEvidence: s.found,
       admitted: s.suspects[id].admitted,
-      recentDialogue: buildRecent(s, id),
     },
   };
 
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
-
-  try {
-    const res = await fetch(ENDPOINT, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      signal: ctrl.signal,
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-
-    const data: unknown = await res.json();
-    if (!valid(data)) throw new Error("스키마 불일치");
-
-    // 모델이 자백해버렸으면 응답을 버린다.
-    if (CONFESSION_GUARD.test(data.line)) {
-      console.warn("[자백 가드] 응답 폐기:", data.line);
-      throw new Error("자백 가드");
+  // 스키마 위반 시 재시도 1회, 그 후 폴백. 「04 AI활용기술문서」 §8
+  for (let tryNo = 0; tryNo < 2; tryNo++) {
+    try {
+      const out = await attempt(body);
+      s.aiFailures = 0;
+      return out;
+    } catch (e) {
+      const why = e instanceof Error ? e.message : String(e);
+      if (tryNo === 0) {
+        console.warn("[AI 재시도]", why);
+        continue;
+      }
+      s.aiFailures += 1;
+      if (s.aiFailures >= MAX_FAILURES) s.aiDown = true;
+      console.warn("[AI 폴백]", why);
     }
-
-    s.aiFailures = 0;
-    return { line: data.line, emotion: data.emotion, leak: data.leak ?? null };
-  } catch (e) {
-    s.aiFailures += 1;
-    if (s.aiFailures >= MAX_FAILURES) s.aiDown = true;
-    console.warn("[AI 폴백]", e instanceof Error ? e.message : e);
-    return fallbackOf(s, id);
-  } finally {
-    clearTimeout(timer);
   }
+
+  return fallbackOf(s, id);
 }

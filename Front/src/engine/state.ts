@@ -22,6 +22,7 @@ function freshSuspect(id: SuspectId): SuspectState {
     presented: [],
     turns: 0,
     recent: [],
+    deflected: [],
     emotion: "calm",
   };
 }
@@ -44,6 +45,7 @@ export function createGame(culprit?: SuspectId): GameState {
     record: [],
     clock: TIME.START,
     accused: null,
+    grounds: [],
     ending: null,
     aiCalls: 0,
     aiFailures: 0,

@@ -1,9 +1,12 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { GameState } from "../types";
+import { SUSPECT_IDS } from "../types";
 import type { Mutate } from "../App";
 import { formatClock, timeLeft } from "../engine/state";
 import { actProgress, canAdvanceAct, advanceAct } from "../engine/acts";
 import { CASE } from "../data/case";
+import { Sound } from "../audio/sound";
+import { portraitSrcs } from "./bits";
 import Scene from "./Scene";
 import Talk from "./Talk";
 import Accuse from "./Accuse";
@@ -26,8 +29,45 @@ export default function Hub({
 }) {
   const [tab, setTab] = useState<Tab>("scene");
   const [note, setNote] = useState(false);
+  const [muted, setMuted] = useState(Sound.isMuted());
   const prog = actProgress(game);
   const left = timeLeft(game);
+
+  // 탭이 곧 공간이다 — 조사·지목은 산장의 바람, 심문은 취조실의 압박.
+  useEffect(() => {
+    Sound.startAmbient(tab === "talk" ? "interrogation" : "lodge");
+  }, [tab]);
+  useEffect(() => () => Sound.startAmbient("none"), []);
+
+  // 초상 전량 프리로드 — 표정 전환에서 깜빡이면 연출이 죽는다.
+  useEffect(() => {
+    for (const id of SUSPECT_IDS) {
+      for (const { src } of portraitSrcs(id)) {
+        const img = new Image();
+        img.src = src;
+      }
+    }
+  }, []);
+
+  // 막 목표를 달성한 순간 한 번만 알린다 — 다음에 뭘 할지 헤매지 않게.
+  const prevReady = useRef(false);
+  useEffect(() => {
+    if (prog.ready && !prevReady.current && game.act < 3) {
+      say("막의 목표를 달성했다 — 다음 막으로 넘어갈 수 있다");
+      Sound.sfx("unlock");
+    }
+    prevReady.current = prog.ready;
+  }, [prog.ready, game.act, say]);
+
+  // 마감 30분 전 — 한 번만 조인다.
+  const warned = useRef(false);
+  useEffect(() => {
+    if (left <= 30 && !warned.current && !game.ending) {
+      warned.current = true;
+      say("아침이 가까워진다 — 곧 지목해야 한다");
+      Sound.tickBurst(3);
+    }
+  }, [left, game.ending, say]);
 
   const nextAct = () => {
     const to = mutate((s) => advanceAct(s));
@@ -72,6 +112,14 @@ export default function Hub({
         >
           {formatClock(game)}
         </span>
+        <button
+          className="btn"
+          onClick={() => setMuted(Sound.toggleMuted())}
+          title={muted ? "소리 켜기" : "소리 끄기"}
+          style={{ opacity: 0.75 }}
+        >
+          {muted ? "무음" : "소리"}
+        </button>
         <button className="btn" onClick={() => setNote(true)}>
           수첩 {game.found.length}/8
         </button>
@@ -138,7 +186,13 @@ export default function Hub({
       <main style={{ flex: 1, overflow: "auto" }}>
         {tab === "scene" && <Scene game={game} mutate={mutate} say={say} />}
         {tab === "talk" && (
-          <Talk game={game} mutate={mutate} say={say} onOpenNote={() => setNote(true)} />
+          <Talk
+            game={game}
+            mutate={mutate}
+            say={say}
+            onOpenNote={() => setNote(true)}
+            onAccuse={() => setTab("accuse")}
+          />
         )}
         {tab === "accuse" && (
           <Accuse game={game} mutate={mutate} onEnding={onEnding} />

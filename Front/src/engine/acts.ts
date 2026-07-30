@@ -20,9 +20,12 @@ export function actProgress(s: GameState): ActProgress {
   const act = ACTS[s.act];
 
   if (s.act === 1) {
-    // 네 사람에게서 각자의 진술을 한 번씩 받아낸다.
-    const done = SUSPECT_IDS.filter((id) => s.suspects[id].turns > 0).length;
-    return { act: 1, goal: act.goal, done, total: 4, ready: done >= 4 };
+    // 네 명 전원의 표면 진술 확보 + 증거 3종 발견.
+    // 「03 게임소개및설명문서」 §5
+    const spoke = SUSPECT_IDS.filter((id) => s.suspects[id].turns > 0).length;
+    const evidence = Math.min(3, s.found.length);
+    const done = spoke + evidence;
+    return { act: 1, goal: act.goal, done, total: 7, ready: spoke >= 4 && evidence >= 3 };
   }
 
   if (s.act === 2) {

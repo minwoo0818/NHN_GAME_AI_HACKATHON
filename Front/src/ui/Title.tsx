@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { art } from "./bits";
 import { hasSave } from "../engine/state";
 import { CASE } from "../data/case";
+import { Sound } from "../audio/sound";
 
 export default function Title({
   onNew,
@@ -11,7 +12,14 @@ export default function Title({
   onResume: () => void;
 }) {
   const [lit, setLit] = useState(false);
+  const [muted, setMuted] = useState(Sound.isMuted());
   const saved = hasSave();
+
+  // 버튼 클릭이 첫 제스처다 — 여기서 오디오를 깨운다.
+  const start = (go: () => void) => () => {
+    Sound.init();
+    go();
+  };
 
   // 검은 화면에서 시작해 산장이 떠오른다.
   useEffect(() => {
@@ -114,17 +122,32 @@ export default function Title({
           }}
         >
           {saved && (
-            <button className="btn" data-on="true" onClick={onResume} style={{ minWidth: 220 }}>
+            <button
+              className="btn"
+              data-on="true"
+              onClick={start(onResume)}
+              style={{ minWidth: 220 }}
+            >
               이어서 조사한다
             </button>
           )}
           <button
             className="btn"
             data-on={!saved ? "true" : undefined}
-            onClick={onNew}
+            onClick={start(onNew)}
             style={{ minWidth: 220 }}
           >
             {saved ? "처음부터 다시" : "조사를 시작한다"}
+          </button>
+          <button
+            className="btn"
+            onClick={() => {
+              Sound.init();
+              setMuted(Sound.toggleMuted());
+            }}
+            style={{ minWidth: 220, opacity: 0.7 }}
+          >
+            소리 {muted ? "꺼짐" : "켜짐"}
           </button>
         </div>
 

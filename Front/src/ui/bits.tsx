@@ -1,21 +1,43 @@
 import { useEffect, useRef, useState } from "react";
-import type { SuspectId, Emotion } from "../types";
+import type { SuspectId, Emotion, Band } from "../types";
+import { bandOf } from "../types";
 import { SUSPECTS } from "../data/suspects";
+import { Sound } from "../audio/sound";
 
 /** 에셋 경로. vite base 를 존중한다 (GitHub Pages 배포 대비). */
 export const art = (name: string) => `${import.meta.env.BASE_URL}art/${name}.webp`;
 
 /* ── 타이핑 ─────────────────────────────────────
-   완성 후 한 번에 띄우면 대기가 그대로 체감된다.
-   클릭하면 즉시 완성된다. */
+   완성 후 한 번에 띄우면 대기가 그대로 체감된다. 클릭하면 즉시 완성된다.
 
-export function useTypewriter(text: string, speed = 26) {
+   속도가 인물마다 다르다 — 불규칙성이 개성이다.
+   말투 규칙과 짝을 이룬다: 차미경은 느리고, 민재우는 빠르고 널을 뛴다. */
+
+export const TEMPO: Record<SuspectId, { base: number; jitter: number }> = {
+  yoon: { base: 30, jitter: 5 }, // 짧고 규칙적
+  baek: { base: 22, jitter: 9 }, // 빠르고 거칠다
+  cha: { base: 42, jitter: 6 }, // 느리다
+  minu: { base: 17, jitter: 12 }, // 빠르고 불규칙
+};
+
+export interface TypeOpts {
+  who?: SuspectId;
+  /** 붕괴 연출 중 — 타이핑 음을 끈다 */
+  silent?: boolean;
+}
+
+export function useTypewriter(text: string, opts?: TypeOpts) {
   const [shown, setShown] = useState("");
   const [busy, setBusy] = useState(false);
   const timer = useRef<number | null>(null);
+  // who/silent 변화로 타이핑을 재시작하지 않는다 — ref 로 읽는다.
+  const optsRef = useRef<TypeOpts | undefined>(opts);
+  optsRef.current = opts;
+  const textRef = useRef(text);
+  textRef.current = text;
 
   useEffect(() => {
-    if (timer.current) window.clearInterval(timer.current);
+    if (timer.current) window.clearTimeout(timer.current);
     if (!text) {
       setShown("");
       setBusy(false);
@@ -29,23 +51,37 @@ export function useTypewriter(text: string, speed = 26) {
     }
     setShown("");
     setBusy(true);
+    const tempo = optsRef.current?.who
+      ? TEMPO[optsRef.current.who]
+      : { base: 26, jitter: 5 };
     let i = 0;
-    timer.current = window.setInterval(() => {
+    const step = () => {
       i += 1;
       setShown(text.slice(0, i));
-      if (i >= text.length) {
-        if (timer.current) window.clearInterval(timer.current);
-        setBusy(false);
+      const ch = text[i - 1] ?? "";
+      if (ch !== " " && !optsRef.current?.silent) {
+        Sound.typeTick(optsRef.current?.who);
       }
-    }, speed);
-    return () => {
-      if (timer.current) window.clearInterval(timer.current);
+      if (i >= text.length) {
+        setBusy(false);
+        timer.current = null;
+        return;
+      }
+      // 문장 부호에서 숨을 쉰다 — 기계가 아니라 사람이 말하는 리듬.
+      let delay = tempo.base + (Math.random() * 2 - 1) * tempo.jitter;
+      if ("….。?!—".includes(ch)) delay += 150;
+      else if (",、".includes(ch)) delay += 70;
+      timer.current = window.setTimeout(step, delay);
     };
-  }, [text, speed]);
+    timer.current = window.setTimeout(step, tempo.base);
+    return () => {
+      if (timer.current) window.clearTimeout(timer.current);
+    };
+  }, [text]);
 
   const skip = () => {
-    if (timer.current) window.clearInterval(timer.current);
-    setShown(text);
+    if (timer.current) window.clearTimeout(timer.current);
+    setShown(textRef.current);
     setBusy(false);
   };
 
@@ -53,7 +89,12 @@ export function useTypewriter(text: string, speed = 26) {
 }
 
 /* ── 초상 ───────────────────────────────────────
-   실제 심문실 이미지를 쓰고, 평정심에 따라 균열이 번진다. */
+   평정심 구간마다 다른 그림이 있다 (표정 시트 4컷).
+   게이지가 떨어지면 초상 자체가 무너진다 — 이 게임에서 가장 비싼 피드백이다.
+
+   4장을 전부 DOM 에 겹쳐 두고 opacity 만 바꾼다.
+   src 교체 방식은 로드 순간 깜빡이는데, 표정 전환에서 깜빡이면 연출이 죽는다
+   (scenario-guide-2 §10). 겹침 방식은 프리로드까지 겸한다. */
 
 const CRACKS = [
   "M20,8 L46,34 L38,52 L58,74",
@@ -72,6 +113,22 @@ const TONE: Record<Emotion, string> = {
   broken: "saturate(0.4) brightness(0.7) contrast(1.15)",
 };
 
+/** 표정 시트 보유 여부. 민재우는 단독 컷 하나로 4구간을 다 쓴다. */
+const HAS_SHEET: Record<SuspectId, boolean> = {
+  yoon: true,
+  baek: true,
+  cha: true,
+  minu: false,
+};
+
+const BAND_ORDER: Band[] = ["calm", "guard", "evade", "broken"];
+
+/** 이 인물의 초상 파일 전부 — 프리로드용으로도 쓴다. */
+export function portraitSrcs(id: SuspectId): { band: Band | null; src: string }[] {
+  if (!HAS_SHEET[id]) return [{ band: null, src: art(SUSPECTS[id].art) }];
+  return BAND_ORDER.map((band) => ({ band, src: art(`${id}_${band}`) }));
+}
+
 export function Portrait({
   id,
   emotion,
@@ -86,6 +143,8 @@ export function Portrait({
   thinking?: boolean;
 }) {
   const cracks = Math.min(CRACKS.length, Math.floor((100 - composure) / 16));
+  const band = bandOf(composure);
+  const layers = portraitSrcs(id);
   return (
     <div
       style={{
@@ -97,20 +156,33 @@ export function Portrait({
         background: "#070a10",
       }}
     >
-      <img
-        src={art(SUSPECTS[id].art)}
-        alt={SUSPECTS[id].name}
+      <div
         style={{
-          width: "100%",
-          height: "100%",
-          objectFit: "cover",
-          display: "block",
+          position: "absolute",
+          inset: 0,
           filter: TONE[emotion],
           transition: "filter .6s ease",
           // 응답을 기다리는 동안 미세하게 숨쉰다 — 멈춘 화면을 보여주지 않는다.
           animation: thinking ? "breathe 2.4s ease-in-out infinite" : undefined,
         }}
-      />
+      >
+        {layers.map(({ band: b, src }) => (
+          <img
+            key={src}
+            src={src}
+            alt={SUSPECTS[id].name}
+            style={{
+              position: "absolute",
+              inset: 0,
+              width: "100%",
+              height: "100%",
+              objectFit: "cover",
+              opacity: b === null || b === band ? 1 : 0,
+              transition: "opacity .5s ease",
+            }}
+          />
+        ))}
+      </div>
 
       {/* 평정심이 깎일수록 유리에 금이 간다 */}
       <svg

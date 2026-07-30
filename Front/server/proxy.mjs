@@ -43,9 +43,15 @@ if (!KEY) {
 
 const client = KEY ? new Anthropic({ apiKey: KEY }) : null;
 
-/** IP당 분당 30회. 이게 없으면 공개 Claude 릴레이가 된다. */
+/**
+ * 모델명은 환경변수로 분리한다. 「04 AI활용기술문서」 §2 —
+ * 심사 중 특정 모델에 장애가 나도 재배포 없이 교체할 수 있어야 한다.
+ */
+const MODEL = process.env.ASK_MODEL ?? "claude-sonnet-5";
+
+/** IP당 분당 20회. 「04 AI활용기술문서」 §8. 없으면 공개 Claude 릴레이가 된다. */
 const hits = new Map();
-const LIMIT = 30;
+const LIMIT = Number(process.env.RATE_LIMIT ?? 20);
 const WINDOW = 60_000;
 
 function rateLimited(ip) {
@@ -127,7 +133,7 @@ const server = http.createServer(async (req, res) => {
   try {
     const t0 = Date.now();
     const msg = await client.messages.create({
-      model: "claude-sonnet-5",
+      model: MODEL,
       max_tokens: 300,
       // 생략하면 adaptive thinking 이 켜져 지연이 폭발한다.
       thinking: { type: "disabled" },
@@ -171,5 +177,6 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, () => {
   console.log(`  프록시 → http://localhost:${PORT}/api/ask`);
+  console.log(`  모델 ${MODEL} · 레이트 리밋 ${LIMIT}/분`);
   console.log(`  키 ${KEY ? "있음" : "없음 (폴백 모드)"}\n`);
 });

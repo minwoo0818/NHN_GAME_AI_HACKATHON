@@ -1,0 +1,20 @@
+# Cloudflare Workers 프록시 설정.
+#
+#   npx wrangler secret put ANTHROPIC_API_KEY   ← 키는 반드시 시크릿으로
+#   npx wrangler deploy
+#
+# 키를 [vars] 에 두지 마라. vars 는 대시보드와 설정 파일에 평문으로 남는다.
+
+name = "testimony-ask"
+main = "worker/index.mjs"
+compatibility_date = "2026-01-01"
+
+[vars]
+# 심사 중 특정 모델에 장애가 나면 여기만 바꾸고 재배포한다.
+ASK_MODEL = "claude-sonnet-5"
+
+# CORS 를 배포 도메인으로 제한한다. 「04 AI활용기술문서」 §8
+# GitHub Pages 주소로 교체할 것. "*" 로 두면 누구나 이 프록시를 쓸 수 있다.
+ALLOW_ORIGIN = "*"
+
+RATE_LIMIT = "20"

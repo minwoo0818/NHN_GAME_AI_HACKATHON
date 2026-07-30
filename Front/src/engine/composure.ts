@@ -1,5 +1,5 @@
 import type { GameState, SuspectId, Band } from "../types";
-import { bandOf, BAND_EMOTION } from "../types";
+import { bandOf, BAND_EMOTION, RECENT_TURNS } from "../types";
 import { SUSPECTS } from "../data/suspects";
 
 /**
@@ -63,7 +63,10 @@ export function addAdmission(s: GameState, id: SuspectId, key: string): void {
   if (!st.admitted.includes(key)) st.admitted.push(key);
 }
 
-/** 최근 대화 3턴만 유지한다. 프롬프트 요약에 쓴다 — 별도 API 호출은 없다. */
+/**
+ * 최근 6턴만 유지한다. 「04 AI활용기술문서」 §2.
+ * 프롬프트 요약은 규칙 기반으로 압축한다 — 별도 API 호출은 없다.
+ */
 export function pushRecent(
   s: GameState,
   id: SuspectId,
@@ -71,11 +74,9 @@ export function pushRecent(
   a: string,
 ): void {
   const st = s.suspects[id];
-  st.recent = [...st.recent, `문: ${q} / 답: ${a}`].slice(-3);
+  st.recent = [...st.recent, `문: ${q} / 답: ${a}`].slice(-RECENT_TURNS);
 }
 
-export function buildRecent(s: GameState, id: SuspectId): string {
-  const st = s.suspects[id];
-  if (st.recent.length === 0) return "(아직 대화 없음)";
-  return st.recent.join("\n");
+export function buildRecent(s: GameState, id: SuspectId): string[] {
+  return s.suspects[id].recent;
 }

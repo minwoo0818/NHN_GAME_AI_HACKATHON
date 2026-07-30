@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import type { GameState } from "../types";
 import { SUSPECTS } from "../data/suspects";
-import { endingCopy, proofCount, NEXT_CHAPTER } from "../engine/ending";
+import { endingCopy, proofCount, chainStatus, NEXT_CHAPTER } from "../engine/ending";
 import { formatClock } from "../engine/state";
 import { TIME } from "../types";
+import { Sound } from "../audio/sound";
 import { Portrait, art } from "./bits";
 
 export default function Ending({
@@ -17,6 +18,7 @@ export default function Ending({
   const [step, setStep] = useState(0);
   const culprit = SUSPECTS[game.culprit];
   const wrong = game.ending === "wrong";
+  const chain = chainStatus(game);
 
   useEffect(() => {
     const ts = [
@@ -26,6 +28,16 @@ export default function Ending({
     ];
     return () => ts.forEach(window.clearTimeout);
   }, []);
+
+  // 엔딩의 소리 — 진·미완은 피아노, 오심은 낮은 두 음, 폭설은 바람만.
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      if (game.ending === "wrong") Sound.playPiano("wrong");
+      else if (game.ending === "blizzard") Sound.startAmbient("lodge");
+      else Sound.playPiano("ending");
+    }, 700);
+    return () => window.clearTimeout(t);
+  }, [game.ending]);
 
   const elapsed = game.clock - TIME.START;
 
@@ -134,6 +146,7 @@ export default function Ending({
           ))}
         </div>
 
+        {/* 리캡 — 이번 판의 진범과 놓친 결정 체인. 「03 게임소개및설명문서」 §4 */}
         <div
           style={{
             border: "1px solid var(--rule)",
@@ -160,6 +173,52 @@ export default function Ending({
             style={{ color: "var(--frost)", fontSize: 13, marginTop: 8, lineHeight: 1.9 }}
           >
             {culprit.secret}
+          </div>
+
+          <div
+            className="mono"
+            style={{
+              fontSize: 10,
+              letterSpacing: ".2em",
+              color: "var(--dim)",
+              margin: "16px 0 10px",
+              borderTop: "1px solid var(--rule)",
+              paddingTop: 14,
+            }}
+          >
+            결정 체인
+          </div>
+          <div style={{ display: "grid", gap: 5 }}>
+            {chain.map((c) => {
+              const used = game.grounds.includes(c.id);
+              return (
+                <div
+                  key={c.id}
+                  className="serif"
+                  style={{
+                    fontSize: 12.5,
+                    display: "flex",
+                    gap: 8,
+                    color: c.open ? "var(--snow)" : "var(--dim)",
+                  }}
+                >
+                  <span
+                    className="mono"
+                    style={{
+                      fontSize: 10,
+                      color: used ? "var(--sodium)" : c.open ? "var(--frost)" : "var(--dim)",
+                      flexShrink: 0,
+                    }}
+                  >
+                    {c.id}
+                  </span>
+                  <span style={{ flex: 1 }}>{c.name}</span>
+                  <span className="mono" style={{ fontSize: 9, color: "var(--dim)" }}>
+                    {used ? "제출" : c.open ? "놓침" : "못 찾음"}
+                  </span>
+                </div>
+              );
+            })}
           </div>
 
           <div

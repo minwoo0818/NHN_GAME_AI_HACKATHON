@@ -24,14 +24,37 @@ export function chainStatus(
   }));
 }
 
-export function accuse(s: GameState, target: SuspectId): EndingId {
+/**
+ * 지목. 「03 게임소개및설명문서」 §4 —
+ * 인물 한 명과 **근거 증거 세 개를 골라** 지목한다.
+ *
+ * 근거로 제출한 증거가 실제 결정 체인과 맞고, 결정적 판독까지 열려 있어야
+ * 진엔딩이 열린다. 증거를 들고만 있는 것으로는 부족하다.
+ */
+export function accuse(
+  s: GameState,
+  target: SuspectId,
+  grounds: EvidenceId[],
+): EndingId {
   s.accused = target;
+  s.grounds = grounds;
+
   if (target !== s.culprit) {
     s.ending = "wrong";
-  } else {
-    s.ending = proofCount(s) >= 3 ? "true" : "partial";
+    return s.ending;
   }
+
+  const chain = PATTERNS[s.culprit].chain;
+  const valid = grounds.filter(
+    (e) => chain.includes(e) && s.deepRead.includes(e),
+  );
+  s.ending = valid.length >= 3 ? "true" : "partial";
   return s.ending;
+}
+
+/** 지목에 쓸 수 있는 증거 — 확보했고 결정적 판독까지 연 것 */
+export function usableGrounds(s: GameState): EvidenceId[] {
+  return s.deepRead.filter((e) => s.found.includes(e));
 }
 
 /** 시간 초과 — 지목하지 못한 채 아침이 온다. */

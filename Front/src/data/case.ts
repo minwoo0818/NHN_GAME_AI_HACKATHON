@@ -114,7 +114,7 @@ export const ACTS: Record<ActId, Act> = {
     title: "아침",
     subtitle: "여섯 시 사십 분, 차미경이 보일러실 문을 열었다.",
     unlocks: ["보일러실", "서재", "현관"],
-    goal: "네 사람에게서 각자의 진술을 한 번씩 받아낸다.",
+    goal: "네 사람의 진술을 받고, 증거 세 가지를 찾는다.",
   },
   2: {
     id: 2,

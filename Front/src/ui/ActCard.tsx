@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ActId } from "../types";
 import { ACTS } from "../data/case";
+import { Sound } from "../audio/sound";
 
 /**
  * 막 전환 인터타이틀.
@@ -15,6 +16,12 @@ export default function ActCard({
 }) {
   const [step, setStep] = useState(0);
   const a = ACTS[act];
+
+  // 정전음 — 이 챕터의 시그니처. 막이 열릴 때마다 같은 소리가 난다.
+  useEffect(() => {
+    Sound.startAmbient("none");
+    Sound.sfx("blackout");
+  }, [act]);
 
   useEffect(() => {
     const t1 = window.setTimeout(() => setStep(1), 500);

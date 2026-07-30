@@ -15,6 +15,19 @@ export interface Hotspot {
   reexamine?: EvidenceId;
   /** 이 막부터 조사 가능 */
   act?: ActId;
+  /**
+   * 이 핫스팟이 그 증거의 결정적 판독을 연다.
+   * 단, 이 판에 해당 판독이 존재할 때만이다 (evidence.ts deepReadOf).
+   */
+  opensDeep?: EvidenceId;
+  /**
+   * opensDeep 이 걸리려면 여기 적힌 핫스팟들도 조사돼 있어야 한다.
+   * 키 형식은 "장소:인덱스".
+   * E7 이 이걸 쓴다 — 찻잔과 약통을 **둘 다** 봐야 어느 쪽이 이상한지 알 수 있다.
+   */
+  needsAlso?: string[];
+  /** 이 증거를 확보해야 보이는 핫스팟. E3 를 봐야 바깥 눈밭이 열린다. */
+  needsEvidence?: EvidenceId;
 }
 
 export interface Location {
@@ -61,19 +74,23 @@ export const LOCATIONS: Record<LocationId, Location> = {
     act: 1,
     spots: [
       {
+        // E5 획득처 1 — 중립. 뜯긴 자리가 두 군데라는 것이 함정의 씨앗이다.
         title: "책상",
         text: "장부 여러 장이 뜯겨 나갔다. 뜯긴 자리가 두 군데인데, 결이 서로 다르다.",
       },
       {
+        // E5 획득처 2 — 백도훈이 태운 조각. 항상 참.
         title: "난로",
-        text: "재 속에 타다 만 종이 조각이 있다. 숫자 몇 개와 날짜가 남았다.",
+        text: "재 속에 타다 만 종이 조각이 있다. 숫자 몇 개와 날짜가 남았다 — 1월 17일.",
         gives: "E5",
+        opensDeep: "E5",
         act: 2,
       },
       {
         title: "술 쟁반",
         text: "잔이 두 개. 하나는 씻겨서 엎어져 있다.",
         gives: "E6",
+        opensDeep: "E6",
       },
     ],
   },
@@ -87,16 +104,29 @@ export const LOCATIONS: Record<LocationId, Location> = {
         title: "신발장",
         text: "등산화 한 켤레가 아직 젖어 있다. 265밀리.",
         gives: "E3",
+        opensDeep: "E3",
       },
       {
+        // rev.3 — E8 획득처. Act 1 이다. 어느 막에도 없어 획득 불가였다.
         title: "방명록",
         text: "예약자 이름과 신분증이 맞지 않는 투숙객이 하나 있다.",
         gives: "E8",
-        act: 2,
       },
       {
         title: "문 앞의 눈",
         text: "밤사이 발자국이 한 줄 났다가 눈에 덮였다. 능선 쪽으로 향해 있다.",
+      },
+      {
+        /**
+         * E5 획득처 3 — rev.2 신규. **이게 없으면 민재우 패턴이 소프트락이다.**
+         * 결정 체인 증거를 획득할 장소가 없어 4판 중 1판이 진엔딩 도달 불가였다.
+         * E3(젖은 등산화)를 확인해야 열린다.
+         */
+        title: "바깥 눈밭",
+        text: "발자국을 따라가 눈을 파헤쳐 본다.",
+        opensDeep: "E5",
+        needsEvidence: "E3",
+        act: 2,
       },
     ],
   },
@@ -110,15 +140,19 @@ export const LOCATIONS: Record<LocationId, Location> = {
         title: "열쇠함",
         text: "보일러실 예비 열쇠 자리가 비어 있다.",
         gives: "E2",
+        opensDeep: "E2",
       },
       {
+        // E7 획득처 1. 약통(rooms:0)까지 봐야 결정적 판독이 열린다.
         title: "찻잔",
         text: "가라앉은 가루가 남아 있다. 절반쯤 마신 채로 식었다.",
         gives: "E7",
+        opensDeep: "E7",
+        needsAlso: ["rooms:0"],
       },
       {
         title: "반죽통",
-        text: "새벽에 앉힌 반죽이 부풀어 있다. 발효 타이머가 01시 20분에 멈춰 있다.",
+        text: "새벽에 앉힌 반죽이 부풀어 있다. 발효 타이머가 01시 20분에 멈춰 있다. 반죽을 앉혀두고 자리를 비울 수는 있다.",
       },
     ],
   },
@@ -129,8 +163,13 @@ export const LOCATIONS: Record<LocationId, Location> = {
     act: 2,
     spots: [
       {
-        title: "백도훈의 방",
-        text: "약통이 침대맡에 있다. 처방일과 남은 알 수가 맞지 않는다.",
+        // E7 획득처 2 — rev.2 신규. 찻잔(kitchen:1)과 짝을 이룬다.
+        // 인덱스 0을 유지할 것. needsAlso 키가 "rooms:0" 으로 박혀 있다.
+        title: "백도훈의 방 · 약통",
+        text: "처방 수면제가 침대맡에 있다. 처방일과 남은 알 수를 세어 본다.",
+        gives: "E7",
+        opensDeep: "E7",
+        needsAlso: ["kitchen:1"],
       },
       {
         title: "윤세리의 방",
@@ -160,6 +199,7 @@ export const LOCATIONS: Record<LocationId, Location> = {
       {
         title: "방별 히터 로그",
         text: "복전 시 각 방의 전기히터가 자동 재작동한다. 방마다 시각이 찍혀 있다.",
+        opensDeep: "E4",
       },
     ],
   },

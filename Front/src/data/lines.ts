@@ -204,14 +204,19 @@ export const CLEARED: Record<SuspectId, string[]> = {
   ],
 };
 
-/** 폴백 대사를 뽑는다. 이미 쓴 것은 피하되, 소진되면 다시 쓴다. */
+/**
+ * 폴백 대사를 뽑는다. 이미 쓴 것은 피하되, 소진되면 다시 쓴다.
+ *
+ * used 에는 최근 대화가 "문: … / 답: <대사>" 형태로 들어온다.
+ * 동일성 비교가 아니라 **포함** 검사여야 중복 회피가 실제로 동작한다.
+ */
 export function pickFallback(
   id: SuspectId,
   band: Band,
   used: string[],
 ): string {
   const pool = FALLBACK[id][band];
-  const fresh = pool.filter((l) => !used.includes(l));
+  const fresh = pool.filter((l) => !used.some((u) => u.includes(l)));
   const from = fresh.length > 0 ? fresh : pool;
   return from[Math.floor(Math.random() * from.length)];
 }

@@ -55,19 +55,35 @@ export interface AskOutput {
   leak: EvidenceId | null;
 }
 
-/** 클라이언트 → 프록시 와이어 포맷. 프롬프트는 서버가 조립한다. */
+/**
+ * 클라이언트 → 프록시 와이어 포맷. 프롬프트는 서버가 조립한다.
+ * 「04 AI활용기술문서」 §2의 AskInput 계약과 일치해야 한다.
+ */
 export interface AskRequest {
   suspectId: SuspectId;
   question: string;
   state: {
+    turn: number;
     composure: number;
+    /** 최근 6턴 */
+    recentDialogue: string[];
+    revealedEvidence: EvidenceId[];
     isCulprit: boolean;
     act: ActId;
-    revealedEvidence: EvidenceId[];
     admitted: string[];
-    recentDialogue: string;
   };
 }
+
+/** 최근 대화 보관 턴 수. 「04 AI활용기술문서」 §2 */
+export const RECENT_TURNS = 6;
+
+/**
+ * 누출 게이트. 「04 AI활용기술문서」 §2.
+ *
+ * AI는 leak을 제안만 한다. 조건을 만족하지 않으면 버리고 대사만 쓴다.
+ * **이것이 AI가 게임 진행을 앞질러 나가는 것을 막는 장치다.**
+ */
+export const LEAK_THRESHOLD = 15;
 
 export interface SuspectState {
   composure: number;
@@ -81,8 +97,10 @@ export interface SuspectState {
   presented: EvidenceId[];
   /** 누적 심문 턴 — 해금 3층 안전장치가 이걸 본다 */
   turns: number;
-  /** 최근 대화 (최대 3턴, 프롬프트 요약용) */
+  /** 최근 대화 (최대 6턴, 프롬프트 요약용) */
   recent: string[];
+  /** 이미 쓴 혐의 전환 대사 — 같은 말을 반복하지 않게 */
+  deflected: string[];
   emotion: Emotion;
 }
 
@@ -112,6 +130,8 @@ export interface GameState {
   clock: number;
 
   accused: SuspectId | null;
+  /** 지목 시 근거로 제출한 증거 3개 */
+  grounds: EvidenceId[];
   ending: EndingId | null;
 
   aiCalls: number;

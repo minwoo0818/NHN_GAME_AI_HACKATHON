@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { GameState } from "../types";
 import { SUSPECT_IDS, EVIDENCE_IDS } from "../types";
 import { SUSPECTS } from "../data/suspects";
 import { EVIDENCE } from "../data/evidence";
 import { readingOf } from "../engine/investigate";
 import { WATCH_TEXT } from "../data/case";
+import { Sound } from "../audio/sound";
 import { Label } from "./bits";
 
 type Tab = "evidence" | "people" | "record";
@@ -18,9 +19,18 @@ export default function Notebook({
 }) {
   const [tab, setTab] = useState<Tab>("evidence");
 
+  useEffect(() => {
+    Sound.sfx("notebookOpen");
+  }, []);
+
+  const close = () => {
+    Sound.sfx("notebookClose");
+    onClose();
+  };
+
   return (
     <div
-      onClick={onClose}
+      onClick={close}
       style={{
         position: "fixed",
         inset: 0,
@@ -55,7 +65,7 @@ export default function Notebook({
           <span className="serif" style={{ fontSize: 17 }}>
             수첩
           </span>
-          <button className="btn" onClick={onClose}>
+          <button className="btn" onClick={close}>
             닫는다
           </button>
         </div>
@@ -72,7 +82,10 @@ export default function Notebook({
               key={k}
               className="btn"
               data-on={tab === k ? "true" : undefined}
-              onClick={() => setTab(k)}
+              onClick={() => {
+                Sound.sfx("page");
+                setTab(k);
+              }}
             >
               {t}
             </button>

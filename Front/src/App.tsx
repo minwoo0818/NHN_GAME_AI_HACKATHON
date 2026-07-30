@@ -3,6 +3,7 @@ import type { GameState, SuspectId } from "./types";
 import { createGame, loadGame, saveGame, clearSave } from "./engine/state";
 import { blizzardEnding } from "./engine/ending";
 import { isOutOfTime } from "./engine/state";
+import { Sound } from "./audio/sound";
 import { Toast } from "./ui/bits";
 import Title from "./ui/Title";
 import ActCard from "./ui/ActCard";
@@ -44,7 +45,11 @@ export default function App() {
 
   const startNew = useCallback(() => {
     clearSave();
-    setGame(createGame());
+    const fresh = createGame();
+    // 즉시 저장한다. 첫 행동 전에 새로고침하면 진범이 다시 뽑히는데,
+    // 이어하기로 진범이 바뀌면 플레이어가 배신감을 느낀다.
+    saveGame(fresh);
+    setGame(fresh);
     setScreen("act");
   }, []);
 
@@ -62,6 +67,21 @@ export default function App() {
     clearSave();
     setGame(null);
     setScreen("title");
+  }, []);
+
+  /**
+   * AudioContext 는 사용자 제스처 없이는 못 만든다(자동재생 정책).
+   * 어떤 경로로 들어와도 첫 입력에서 깨어나게 전역으로 한 번 건다 —
+   * 새로고침으로 허브에 바로 진입하는 경우까지 덮는다.
+   */
+  useEffect(() => {
+    const wake = () => Sound.init();
+    window.addEventListener("pointerdown", wake, { once: true });
+    window.addEventListener("keydown", wake, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", wake);
+      window.removeEventListener("keydown", wake);
+    };
   }, []);
 
   /** 아침 아홉 시 — 지목하지 못하면 폭설 엔딩으로 닫힌다. */
